@@ -1,0 +1,183 @@
+# serverName                 docker.fn-backend.com
+# enableGzip                 1
+# enableIpGeo                1
+
+# # Basic settings
+# docRoot                    $SERVER_ROOT/../www
+# index  {
+#   useServer                1
+#   indexFiles               index.php, index.html
+# }
+
+# # Enable PHP handling
+# scriptHandler  {
+#   add                     lsapi:lsphp72 php
+# }
+
+# extProcessor lsphp {
+#   type                    lsapi
+#   address                 uds://tmp/lshttpd/lsphp.sock
+#   maxConns                35
+#   env                     PHP_LSAPI_CHILDREN=35
+#   initTimeout             60
+#   retryTimeout            0
+#   persistConn             1
+#   pcKeepAliveTimeout      60
+#   respBuffer              0
+# }
+
+# # PHP Configuration
+# phpIniOverride  {
+#   php_admin_value[upload_max_filesize] = 1024M
+#   php_admin_value[post_max_size] = 1024M
+#   php_admin_value[max_execution_time] = 300
+# }
+
+# # Listener for HTTP
+# listener Default {
+#   address                 *:8088
+#   secure                  0
+#   map                     docker.fn-backend.com
+# }
+
+# # Listener for HTTPS (if SSL is used)
+# listener SSL {
+#   address                 *:443
+#   secure                  1
+#   keyFile                 /etc/letsencrypt/live/docker.fn-backend.com/privkey.pem
+#   certFile                /etc/letsencrypt/live/docker.fn-backend.com/fullchain.pem
+# }
+
+# virtualHost docker.fn-backend.com {
+#   vhRoot                  $SERVER_ROOT/../www
+#   vhDomain                docker.fn-backend.com
+#   vhAliases               www.docker.fn-backend.com
+#   adminEmails             admin@example.com
+#   enableGzip              1
+#   enableIpGeo             1
+#   docRoot                 $VH_ROOT/public
+#   index  {
+#     useServer             1
+#     indexFiles            index.php, index.html
+#   }
+#   errorlog                $VH_ROOT/logs/error.log
+#   accesslog               $VH_ROOT/logs/access.log
+
+#   errorPage               404  /index.php
+
+#   rewrite  {
+#     enable                1
+#     autoLoadHtaccess      1
+#   }
+
+#   extProcessor lsphp {
+#     type                  lsapi
+#     address               uds://tmp/lshttpd/lsphp.sock
+#     maxConns              35
+#     env                   PHP_LSAPI_CHILDREN=35
+#     initTimeout           60
+#     retryTimeout          0
+#     persistConn           1
+#     pcKeepAliveTimeout    60
+#     respBuffer            0
+#   }
+
+#   context / {
+#     type                  NULL
+#     location              $VH_ROOT/public
+#     allowBrowse           1
+#     indexFiles            index.php
+#   }
+
+#   context /.well-known {
+#     location              $VH_ROOT/.well-known/
+#     allowBrowse           1
+#     rewrite               0
+#   }
+
+#   context / {
+#     type                  null
+#     location              $VH_ROOT
+#     allowBrowse           1
+#     rewrite               {
+#       enable              1
+#       autoLoadHtaccess    1
+#     }
+#   }
+
+#   # PHP file handling
+#   context /.php$ {
+#     type                  fcgi
+#     binPath               /usr/local/lsws/fcgi-bin/lsphp
+#     initTimeout           60
+#     retryTimeout          0
+#     cacheOn               0
+#     respBuffer            0
+#     extUser               nobody
+#     extGroup              nogroup
+#   }
+# }
+
+listener Default {
+    address                 *:8088
+    secure                  0
+}
+
+# vhRoot                    /var/www/
+vhDomain                  docker.fn-backend.com
+vhAliases                 www.docker.fn-backend.com
+adminEmails               admin@example.com
+
+docRoot                   /var/www/public
+index  {
+    useServer              0
+    indexFiles             index.php, index.html
+}
+
+errorlog logs/error.log {
+  logLevel                DEBUG
+  debugLevel              0
+  rollingSize             10M
+  enableStderrLog         1
+}
+
+accesslog logs/access.log {
+  rollingSize             10M
+  keepDays                30
+  compressArchive         0
+}
+
+context / {
+    type                   static
+    location                /
+    allowBrowse            1
+    indexFiles             index.php, index.html
+}
+
+context /.php {
+    type                   fcgi
+    location               /var/www/public/
+    binPath                fcgi://php-fpm:9000
+    maxConns               35
+    envType                0
+    initTimeout            60
+    retryTimeout           0
+    respBuffer             0
+    autoStart              2
+    pathInfo               1
+    adminTemp              1
+}
+
+phpIniOverride  {
+    php_admin_value memory_limit 1024M
+    php_admin_value upload_max_filesize 128M
+    php_admin_value post_max_size 20M
+}
+
+gzip {
+    enable 1
+    compressionLevel 6
+    minFileSize 200
+    maxFileSize 1000000
+    mimeType text/html text/css text/javascript application/javascript text/xml application/xml
+}

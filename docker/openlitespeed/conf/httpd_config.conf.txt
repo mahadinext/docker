@@ -1,0 +1,60 @@
+vhdomain docker.fn-backend.com
+vhaliases www.docker.fn-backend.com
+adminemails admin@example.com
+docroot /var/www/public
+enable 1
+
+listener Default {
+    address *:8088
+    secure 0
+}
+
+index  {
+    useserver 0
+    indexfiles index.php, index.html
+}
+
+errorlog logs/error.log {
+    loglevel DEBUG
+    debuglevel 0
+    rollingsize 10M
+    enablestderrlog 1
+}
+
+accesslog logs/access.log {
+    rollingsize 10M
+    keepdays 30
+    compressarchive 0
+}
+
+context / {
+    type static
+    location /
+    allowbrowse 1
+    indexfiles index.php, index.html
+}
+
+context /.php {
+    param <<<MY_END
+envtype 0
+pathinfo 1
+admintemp 1
+    MY_END
+    type fcgi
+    location /var/www/public/
+    binpath fcgi://php-fpm:9000
+    maxconns 35
+    unknownkeywords envtype 0
+    inittimeout 60
+    retrytimeout 0
+    respbuffer 0
+    autostart 2
+    unknownkeywords pathinfo 1
+    unknownkeywords admintemp 1
+}
+
+phpinioverride  {
+    php_admin_value memory_limit 1024M
+    php_admin_value upload_max_filesize 128M
+    php_admin_value post_max_size 20M
+}

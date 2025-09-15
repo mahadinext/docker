@@ -1,0 +1,159 @@
+services:
+  php-fpm:
+    build:
+      args:
+        user: nv_tech
+        uid: 479
+      context: ./docker
+      dockerfile: php-fpm/Dockerfile
+    container_name: fn-php-fpm
+    volumes:
+      - type: volume
+        source: php-fpm-socket
+        target: /var/run/php-fpm
+        volume:
+          nocopy: true
+      - type: bind
+        source: ./src
+        target: /var/www/
+        consistency: cached
+      # - ./src:/var/www/
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # litespeed:
+  #   image: litespeedtech/openlitespeed:latest
+  #   container_name: fn-openlitespeed
+  #   volumes:
+  #     - ./src:/var/www/
+  #     - ./docker/openlitespeed/lsws/conf:/usr/local/lsws/conf
+  #     - ./docker/openlitespeed/lsws/admin-conf:/usr/local/lsws/admin/conf
+  #     - ./docker/openlitespeed/bin/container:/usr/local/bin
+  #     - ./docker/openlitespeed/sites:/var/www/vhosts/
+  #     - ./docker/openlitespeed/acme:/root/.acme.sh/
+  #     - ./docker/openlitespeed/logs:/usr/local/lsws/logs/
+  #   ports:
+  #     - 80:80
+  #     - 443:443
+  #     - 443:443/udp
+  #     - 7080:7080
+  #     - 7788:7788   # Add this line
+  #   # restart: always
+  #   environment:
+  #     # TZ: America/New_York
+  #     - LSWS_ADMIN_USER=admin
+  #     - LSWS_ADMIN_PASS=123456
+  #   networks:
+  #     - backend
+
+  nginx:
+    build:
+      context: ./docker
+      dockerfile: nginx/Dockerfile
+    container_name: fn-nginx
+    ports:
+      - "81:81"
+      # - "443:443"
+      - "7777:81"
+    volumes:
+      # - type: bind
+      #   source: ./src
+      #   target: /var/www/
+      #   consistency: cached
+      - ./src:/var/www/
+    # restart: on-failure
+    networks:
+      - backend
+
+  mysql:
+    image: mysql:8.0
+    container_name: fn-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      # MYSQL_DATABASE: fn_evaluation2
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+      # MYSQL_DATABASE: ${DB_DATABASE}
+      # MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      # MYSQL_PASSWORD: ${DB_PASSWORD}
+      # MYSQL_USER: ${DB_USERNAME}
+      # MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - backend
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: fn-phpmyadmin
+    environment:
+      # PMA_HOST: 18.217.234.214
+      # PMA_PORT: 3306
+      PMA_ARBITRARY: 1
+      MYSQL_ROOT_PASSWORD: rootpassword
+      PMA_ABSOLUTE_URI: http://docker.fn-backend.com:8082/
+    ports:
+      - "8082:80"
+    depends_on:
+      - mysql
+    networks:
+      - backend
+
+  # postgresql:
+  #   image: postgres:latest
+  #   container_name: fn-postgresql
+  #   environment:
+  #     POSTGRES_DB: fn_evaluation2
+  #     POSTGRES_USER: user
+  #     POSTGRES_PASSWORD: password
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres-data:/var/lib/postgresql/data
+  #     - ./docker/postgresql/initdb:/docker-entrypoint-initdb.d # Mount the init script
+  #   networks:
+  #     - backend
+
+  # pgadmin:
+  #   build:
+  #     context: ./docker/postgresql
+  #     dockerfile: pgadmin/Dockerfile
+  #   # image: dpage/pgadmin4
+  #   container_name: fn-pgadmin
+  #   environment:
+  #     PGADMIN_DEFAULT_EMAIL: admin@admin.com
+  #     PGADMIN_DEFAULT_PASSWORD: admin
+  #   ports:
+  #     - "8081:80"
+  #   volumes:
+  #     - ./docker/postgresql/pgadmin:/var/lib/pgadmin # Persistent storage
+  #     - ./docker/postgresql/pgadmin-init:/pgadmin-init # Mount the pgAdmin init script
+  #   entrypoint: ["/pgadmin-init/setup.sh"]
+  #   depends_on:
+  #     - postgresql
+  #   networks:
+  #     - backend
+
+  redis:
+    image: redis:alpine
+    container_name: fn-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - backend
+
+volumes:
+  php-fpm-socket:
+  mysql-data:
+  # postgres-data:
+
+networks:
+  backend:
+    driver: bridge
